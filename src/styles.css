@@ -283,6 +283,22 @@ p {
 .hero .hero-walker {
   display: none;
 }
+/* phones: the big logo shrinks into the header on scroll (App.tsx), above the header bar */
+@media (max-width: 899px) {
+  .hero-face {
+    z-index: 21;
+  }
+  .hero-logo {
+    transform-origin: 0 0;
+    will-change: transform;
+  }
+  .hdr-logo {
+    transition: none;
+  }
+  .hdr.hide-logo .hdr-logo {
+    transform: none;
+  }
+}
 @media (min-width: 900px) {
   .hero {
     grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
@@ -444,6 +460,67 @@ main > section:not(.hero) {
 .reveal-note.is-faded {
   opacity: 0;
 }
+/* touch screens: tap to pick up the brush, "Listo" to put it down */
+.reveal-stage.is-idle .reveal-canvas {
+  cursor: pointer;
+}
+.reveal-stage.is-brush {
+  outline: 2.5px solid var(--gold);
+  outline-offset: 4px;
+}
+.reveal-stage.is-brush .reveal-canvas {
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.reveal-start,
+.reveal-done {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 10px 18px;
+  border: 0;
+  border-radius: 999px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.reveal-start {
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  background: var(--ink);
+  color: var(--paper);
+  box-shadow: 0 10px 24px -10px rgba(20, 20, 20, 0.6);
+  white-space: nowrap;
+  animation: nudge 2.4s var(--ease) infinite;
+}
+.reveal-start span {
+  font-size: 1.1rem;
+  line-height: 1;
+}
+@keyframes nudge {
+  0%,
+  70%,
+  100% {
+    transform: translateX(-50%);
+  }
+  80% {
+    transform: translateX(-50%) translateY(-4px);
+  }
+  90% {
+    transform: translateX(-50%) translateY(1px);
+  }
+}
+.reveal-done {
+  right: 12px;
+  top: 12px;
+  background: var(--gold);
+  color: #fff;
+}
 .reveal-actions {
   display: flex;
   align-items: center;
@@ -543,8 +620,25 @@ main > section:not(.hero) {
   stroke-linecap: round;
   vector-effect: non-scaling-stroke;
 }
-.svc-list li:hover .doodle {
-  transform: scaleX(1);
+@media (hover: hover) {
+  .svc-list li:hover .doodle {
+    transform: scaleX(1);
+  }
+}
+/* phones: the line crossing the middle of the screen is the one underlined */
+@media (hover: none) {
+  .svc-list li.is-on .doodle {
+    transform: scaleX(1);
+  }
+  .svc-list li.is-on .svc-n {
+    transform: rotate(-12deg) scale(1.2);
+  }
+  .svc-list li.is-on .svc-thumb {
+    transform: rotate(-2deg) scale(1.06);
+  }
+}
+.svc-thumb {
+  transition: transform 0.5s var(--ease);
 }
 .svc-preview {
   display: none;
@@ -638,7 +732,10 @@ main > section:not(.hero) {
   color: #1b1a17;
   transform: translate(-50%, -50%) rotate(10deg);
   white-space: nowrap;
-  filter: blur(0.15px);
+}
+/* no blend or filter here: Safari renders the whole photo at low resolution under them */
+.try-photo.inv p {
+  mix-blend-mode: normal;
 }
 .inv-l1,
 .inv-l2 {

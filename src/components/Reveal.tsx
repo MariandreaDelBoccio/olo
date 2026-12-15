@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { img, useReducedMotion, useSeen } from "../hooks";
+import { img, useMedia, useReducedMotion, useSeen } from "../hooks";
 
 /**
  * From line to colour: the piece starts as a pencil drawing and you paint the
@@ -38,6 +38,27 @@ export function Reveal() {
   }>({ touched: false, raf: 0, dirty: true, auto: 0 });
   const seen = useSeen(wrap);
   const reduced = useReducedMotion();
+  // on a touch screen a finger both scrolls and paints: a tap turns the brush on,
+  // and until "Listo" (or scrolling away) the drawing keeps the finger to itself
+  const coarse = useMedia("(pointer: coarse)");
+  const [brush, setBrush] = useState(false);
+  const painting = !coarse || brush;
+  const stage = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const c = canvas.current;
+    if (!c || !brush) return;
+    // backup for browsers that ignore touch-action changes: no page scroll while painting
+    const stop = (e: TouchEvent) => e.preventDefault();
+    c.addEventListener("touchmove", stop, { passive: false });
+    // leaving the drawing puts the brush down
+    const io = new IntersectionObserver(([e]) => !e.isIntersecting && setBrush(false), { threshold: 0.2 });
+    if (stage.current) io.observe(stage.current);
+    return () => {
+      c.removeEventListener("touchmove", stop);
+      io.disconnect();
+    };
+  }, [brush]);
 
   const draw = useCallback(() => {
     const s = state.current;
@@ -187,6 +208,7 @@ export function Reveal() {
     return { x: ((e.clientX - r.left) / r.width) * c.width, y: ((e.clientY - r.top) / r.height) * c.height };
   };
   const onDown = (e: React.PointerEvent) => {
+    if (!painting) return;
     const s = state.current;
     s.touched = true;
     window.clearInterval(s.auto);
@@ -211,6 +233,18 @@ export function Reveal() {
       measure();
     }
   };
+  // a tap (not a scroll) on the drawing picks up the brush and leaves a first dab
+  const onTap = (e: React.MouseEvent) => {
+    if (painting) return;
+    const s = state.current;
+    s.touched = true;
+    window.clearInterval(s.auto);
+    setBrush(true);
+    const c = canvas.current!;
+    const r = c.getBoundingClientRect();
+    dab(((e.clientX - r.left) / r.width) * c.width, ((e.clientY - r.top) / r.height) * c.height, c.width * 0.06);
+    measure();
+  };
   const onUp = () => {
     if (last.current) measure();
     last.current = null;
@@ -233,7 +267,7 @@ export function Reveal() {
           </button>
         ))}
       </div>
-      <div className="reveal-stage">
+      <div className={`reveal-stage${coarse ? (brush ? " is-brush" : " is-idle") : ""}`} ref={stage}>
         <canvas
           ref={canvas}
           className="reveal-canvas"
@@ -244,10 +278,23 @@ export function Reveal() {
           onPointerUp={onUp}
           onPointerCancel={onUp}
           onPointerLeave={onLeave}
+          onClick={onTap}
         />
-        <p className={`reveal-note${painted > 0.05 ? " is-faded" : ""}`} aria-hidden="true">
-          pinta aquí <span>↓</span>
-        </p>
+        {coarse ? (
+          brush ? (
+            <button className="reveal-done" onClick={() => setBrush(false)}>
+              Listo <span aria-hidden="true">✓</span>
+            </button>
+          ) : (
+            <button className="reveal-start" onClick={() => setBrush(true)}>
+              <span aria-hidden="true">✎</span> Toca para pintar
+            </button>
+          )
+        ) : (
+          <p className={`reveal-note${painted > 0.05 ? " is-faded" : ""}`} aria-hidden="true">
+            pinta aquí <span>↓</span>
+          </p>
+        )}
       </div>
       <div className="reveal-actions">
         <button className="pill ghost" onClick={() => fill(!done)}>

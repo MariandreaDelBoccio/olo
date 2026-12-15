@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Logo } from "./components/Logo";
 import { Reveal } from "./components/Reveal";
 import { TryIt } from "./components/TryIt";
@@ -6,7 +6,7 @@ import { Walker } from "./components/Walker";
 import { Works } from "./components/Works";
 import { CONTACT } from "./contact";
 import { wink } from "./gaze";
-import { img } from "./hooks";
+import { img, useMedia } from "./hooks";
 
 const SERVICES = [
   { name: "Invitaciones", text: "Dibujadas a partir de vuestra historia: vuestros lugares, vuestra ciudad, vuestros detalles.", src: "invite-orig" },
@@ -24,13 +24,30 @@ const STEPS = [
   { n: "Tu pieza", t: "Lista para imprimir, regalar, enviar o colgar en la pared." },
 ];
 
+const MOBILE = window.matchMedia("(max-width: 899px)");
+
 const go = (id: string) => (e: React.MouseEvent) => {
   e.preventDefault();
   document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
 };
 
 function Services({ head }: { head: React.ReactNode }) {
-  const [active, setActive] = useState(0);
+  // with a mouse the line you point at is underlined; on a phone, the one crossing the middle of the screen
+  const touch = useMedia("(hover: none)");
+  const [active, setActive] = useState(touch ? -1 : 0);
+  const list = useRef<HTMLOListElement>(null);
+  useEffect(() => {
+    const items = list.current ? [...list.current.children] : [];
+    if (!touch || !items.length) return;
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) if (e.isIntersecting) setActive(items.indexOf(e.target));
+      },
+      { rootMargin: "-42% 0px -42% 0px" },
+    );
+    items.forEach((li) => io.observe(li));
+    return () => io.disconnect();
+  }, [touch]);
   return (
     <>
       <div className="svc-side">
@@ -43,9 +60,9 @@ function Services({ head }: { head: React.ReactNode }) {
           ))}
         </figure>
       </div>
-      <ol className="svc-list">
+      <ol className="svc-list" ref={list}>
         {SERVICES.map((s, i) => (
-          <li key={s.name} className={i === active ? "is-on" : ""} onPointerEnter={() => setActive(i)}>
+          <li key={s.name} className={i === active ? "is-on" : ""} onPointerEnter={(e) => e.pointerType === "mouse" && setActive(i)}>
             <span className="svc-n" aria-hidden="true">
               {i + 1}
             </span>
@@ -77,7 +94,8 @@ export function App() {
     const foot = document.querySelector(".foot");
     const io = new IntersectionObserver((entries) => {
       for (const e of entries) {
-        if (e.target === big) setHeroLogo(e.isIntersecting);
+        // on phones the scroll morph below decides
+        if (e.target === big && !MOBILE.matches) setHeroLogo(e.isIntersecting);
         if (e.target === foot) {
           window.clearTimeout(wake);
           wake = window.setTimeout(() => setAwake(e.isIntersecting), e.isIntersecting ? 700 : 0);
@@ -92,6 +110,62 @@ export function App() {
       window.clearTimeout(wake);
     };
   }, []);
+  // on phones the big logo shrinks into the header as you scroll, then hands over to the small one
+  const mobile = useMedia(MOBILE.media);
+  useEffect(() => {
+    const big = document.querySelector<SVGSVGElement>(".hero-logo");
+    const note = document.querySelector<HTMLElement>(".hero-note");
+    const slot = document.querySelector<HTMLElement>(".hdr-logo");
+    if (!mobile || !big || !slot) return;
+    let top0 = 0;
+    let left0 = 0;
+    let w0 = 1;
+    let raf = 0;
+    const measure = () => {
+      big.style.transform = "";
+      const r = big.getBoundingClientRect();
+      top0 = r.top + window.scrollY;
+      left0 = r.left;
+      w0 = r.width || 1;
+    };
+    const update = () => {
+      raf = 0;
+      // where the small logo sits (offsets ignore its own hide transform)
+      const tx = slot.offsetLeft;
+      const ty = slot.offsetTop + parseFloat(getComputedStyle(slot).paddingTop);
+      const dist = Math.max(1, top0 - ty);
+      const p = Math.min(1, Math.max(0, window.scrollY / dist));
+      // the logo scrolls up with the page while it shrinks, so it lands exactly in the header
+      const s = 1 + (slot.clientWidth / w0 - 1) * p;
+      big.style.transform = `translateX(${((tx - left0) * p).toFixed(2)}px) scale(${s.toFixed(4)})`;
+      big.style.visibility = p >= 1 ? "hidden" : "";
+      if (note) note.style.opacity = String(Math.max(0, 1 - p * 2.5));
+      setHeroLogo(p < 1);
+    };
+    const onScroll = () => {
+      if (!raf) raf = requestAnimationFrame(update);
+    };
+    const onResize = () => {
+      measure();
+      update();
+    };
+    onResize();
+    // web fonts change the hero's height, and so where the logo starts
+    let live = true;
+    document.fonts?.ready.then(() => live && onResize());
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onResize);
+    return () => {
+      live = false;
+      cancelAnimationFrame(raf);
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onResize);
+      big.style.transform = big.style.visibility = "";
+      if (note) note.style.opacity = "";
+      setHeroLogo(big.getBoundingClientRect().bottom > 0);
+    };
+  }, [mobile]);
+
   useEffect(() => {
     const on = () => setScrolled(window.scrollY > 40);
     on();

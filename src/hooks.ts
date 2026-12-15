@@ -1,6 +1,6 @@
 import { useEffect, useState, type RefObject } from "react";
 
-function useMedia(query: string) {
+export function useMedia(query: string) {
   const [m, setM] = useState(() => typeof window !== "undefined" && window.matchMedia(query).matches);
   useEffect(() => {
     const mq = window.matchMedia(query);
