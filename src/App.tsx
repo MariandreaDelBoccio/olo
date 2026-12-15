@@ -115,35 +115,41 @@ export function App() {
   // as you scroll. No hand-over, so nothing jumps. Here we only measure the start; the
   // animation itself is CSS on the scroll timeline (styles.css), run by the browser in
   // step with the finger. Browsers without scroll timelines get the same thing from JS.
+  // The logo is drawn at its big size and only ever scaled DOWN: scaling a small one up
+  // makes Safari stretch a 62px bitmap, which looks blurry.
   const mobile = useMedia(MOBILE.media);
   useEffect(() => {
     const hero = document.querySelector<SVGSVGElement>(".hero-logo");
     const note = document.querySelector<HTMLElement>(".hero-note");
     const slot = document.querySelector<HTMLElement>(".hdr-logo");
-    if (!mobile || !hero || !slot) return;
+    const logo = slot?.querySelector<SVGSVGElement>("svg");
+    if (!mobile || !hero || !slot || !logo) return;
     const native = CSS.supports("animation-timeline: scroll()");
-    const v = { dx: 0, dy: 0, k: 1, dist: 1 };
+    const v = { dx: 0, dy: 0, ks: 1, dist: 1 };
     let raf = 0;
     const update = () => {
       raf = 0;
       if (native) return;
       // same soft landing as the CSS curve
       const q = (1 - Math.min(1, Math.max(0, window.scrollY / v.dist))) ** 1.5;
-      slot.style.transform = `translate(${v.dx * q}px, ${v.dy * q}px) scale(${1 + (v.k - 1) * q})`;
+      logo.style.transform = `translate(${v.dx * q}px, ${v.dy * q}px) scale(${v.ks + (1 - v.ks) * q})`;
       if (note) note.style.opacity = String(Math.max(0, 1 - (1 - q) * 2.5));
     };
     const measure = () => {
       const r = hero.getBoundingClientRect();
       const top0 = r.top + window.scrollY;
-      const pad = parseFloat(getComputedStyle(slot).paddingTop);
-      v.k = r.width / slot.clientWidth;
-      v.dx = r.left - slot.offsetLeft;
-      v.dy = top0 - slot.offsetTop - pad * v.k;
+      // where the small logo ends up: the slot's content box, in the fixed header
+      const x1 = slot.offsetLeft;
+      const y1 = slot.offsetTop + parseFloat(getComputedStyle(slot).paddingTop);
+      v.ks = slot.clientWidth / r.width;
+      v.dx = r.left - x1;
+      v.dy = top0 - y1;
       // the morph lasts as long as it takes the page to bring the logo up to the header
-      v.dist = Math.max(1, top0 - slot.offsetTop - pad);
+      v.dist = Math.max(1, v.dy);
+      slot.style.setProperty("--w0", `${r.width}px`);
       slot.style.setProperty("--dx", `${v.dx}px`);
       slot.style.setProperty("--dy", `${v.dy}px`);
-      slot.style.setProperty("--k", String(v.k));
+      slot.style.setProperty("--ks", String(v.ks));
       document.documentElement.style.setProperty("--morph", `${v.dist}px`);
       update();
     };
@@ -161,7 +167,7 @@ export function App() {
       cancelAnimationFrame(raf);
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", measure);
-      slot.style.transform = "";
+      logo.style.transform = "";
       if (note) note.style.opacity = "";
     };
   }, [mobile]);

@@ -284,22 +284,32 @@ p {
   display: none;
 }
 /* phones: one logo only. The header logo starts big over the hero's (invisible) logo and
-   shrinks into place with the scroll. --dx/--dy/--k and --morph are measured in App.tsx. */
+   shrinks into place with the scroll. It is drawn at the big size (--w0) and only scaled
+   down, so Safari never stretches a small bitmap. --w0/--dx/--dy/--ks and --morph are
+   measured in App.tsx. */
 @media (max-width: 899px) {
   .hero-logo {
     visibility: hidden;
   }
   .hdr-logo,
   .hdr.hide-logo .hdr-logo {
+    position: relative;
+    height: calc(62px * 400 / 680 + 12px);
     opacity: 1;
     pointer-events: auto;
     transition: none;
+    transform: none;
+  }
+  .hdr-logo .logo {
+    position: absolute;
+    left: 0;
+    top: 6px;
+    width: var(--w0, 100%);
     transform-origin: 0 0;
-    will-change: transform;
+    transform: scale(var(--ks, 1));
   }
   @supports (animation-timeline: scroll()) {
-    .hdr-logo,
-    .hdr.hide-logo .hdr-logo {
+    .hdr-logo .logo {
       /* starts a touch faster than the page, then settles softly into the header */
       animation: logo-morph cubic-bezier(0.3, 0.45, 0.55, 1) both;
       animation-timeline: scroll(root block);
@@ -314,10 +324,10 @@ p {
 }
 @keyframes logo-morph {
   from {
-    transform: translate(var(--dx, 0), var(--dy, 0)) scale(var(--k, 1));
+    transform: translate(var(--dx, 0), var(--dy, 0)) scale(1);
   }
   to {
-    transform: none;
+    transform: translate(0, 0) scale(var(--ks, 1));
   }
 }
 @keyframes note-out {
