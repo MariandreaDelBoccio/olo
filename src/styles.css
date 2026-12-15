@@ -283,20 +283,46 @@ p {
 .hero .hero-walker {
   display: none;
 }
-/* phones: the big logo shrinks into the header on scroll (App.tsx), above the header bar */
+/* phones: one logo only. The header logo starts big over the hero's (invisible) logo and
+   shrinks into place with the scroll. --dx/--dy/--k and --morph are measured in App.tsx. */
 @media (max-width: 899px) {
-  .hero-face {
-    z-index: 21;
-  }
   .hero-logo {
+    visibility: hidden;
+  }
+  .hdr-logo,
+  .hdr.hide-logo .hdr-logo {
+    opacity: 1;
+    pointer-events: auto;
+    transition: none;
     transform-origin: 0 0;
     will-change: transform;
   }
-  .hdr-logo {
-    transition: none;
+  @supports (animation-timeline: scroll()) {
+    .hdr-logo,
+    .hdr.hide-logo .hdr-logo {
+      /* starts a touch faster than the page, then settles softly into the header */
+      animation: logo-morph cubic-bezier(0.3, 0.45, 0.55, 1) both;
+      animation-timeline: scroll(root block);
+      animation-range: 0 var(--morph, 200px);
+    }
+    .hero-note {
+      animation: note-out linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0 calc(var(--morph, 200px) * 0.4);
+    }
   }
-  .hdr.hide-logo .hdr-logo {
+}
+@keyframes logo-morph {
+  from {
+    transform: translate(var(--dx, 0), var(--dy, 0)) scale(var(--k, 1));
+  }
+  to {
     transform: none;
+  }
+}
+@keyframes note-out {
+  to {
+    opacity: 0;
   }
 }
 @media (min-width: 900px) {

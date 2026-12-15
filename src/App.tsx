@@ -94,8 +94,8 @@ export function App() {
     const foot = document.querySelector(".foot");
     const io = new IntersectionObserver((entries) => {
       for (const e of entries) {
-        // on phones the scroll morph below decides
-        if (e.target === big && !MOBILE.matches) setHeroLogo(e.isIntersecting);
+        // (on phones the header logo is always there: see the morph below)
+        if (e.target === big) setHeroLogo(e.isIntersecting);
         if (e.target === foot) {
           window.clearTimeout(wake);
           wake = window.setTimeout(() => setAwake(e.isIntersecting), e.isIntersecting ? 700 : 0);
@@ -110,59 +110,59 @@ export function App() {
       window.clearTimeout(wake);
     };
   }, []);
-  // on phones the big logo shrinks into the header as you scroll, then hands over to the small one
+  // On phones there is a single logo: the header one starts big, exactly where the hero
+  // logo would be (that one stays as an invisible placeholder), and shrinks into the header
+  // as you scroll. No hand-over, so nothing jumps. Here we only measure the start; the
+  // animation itself is CSS on the scroll timeline (styles.css), run by the browser in
+  // step with the finger. Browsers without scroll timelines get the same thing from JS.
   const mobile = useMedia(MOBILE.media);
   useEffect(() => {
-    const big = document.querySelector<SVGSVGElement>(".hero-logo");
+    const hero = document.querySelector<SVGSVGElement>(".hero-logo");
     const note = document.querySelector<HTMLElement>(".hero-note");
     const slot = document.querySelector<HTMLElement>(".hdr-logo");
-    if (!mobile || !big || !slot) return;
-    let top0 = 0;
-    let left0 = 0;
-    let w0 = 1;
+    if (!mobile || !hero || !slot) return;
+    const native = CSS.supports("animation-timeline: scroll()");
+    const v = { dx: 0, dy: 0, k: 1, dist: 1 };
     let raf = 0;
-    const measure = () => {
-      big.style.transform = "";
-      const r = big.getBoundingClientRect();
-      top0 = r.top + window.scrollY;
-      left0 = r.left;
-      w0 = r.width || 1;
-    };
     const update = () => {
       raf = 0;
-      // where the small logo sits (offsets ignore its own hide transform)
-      const tx = slot.offsetLeft;
-      const ty = slot.offsetTop + parseFloat(getComputedStyle(slot).paddingTop);
-      const dist = Math.max(1, top0 - ty);
-      const p = Math.min(1, Math.max(0, window.scrollY / dist));
-      // the logo scrolls up with the page while it shrinks, so it lands exactly in the header
-      const s = 1 + (slot.clientWidth / w0 - 1) * p;
-      big.style.transform = `translateX(${((tx - left0) * p).toFixed(2)}px) scale(${s.toFixed(4)})`;
-      big.style.visibility = p >= 1 ? "hidden" : "";
-      if (note) note.style.opacity = String(Math.max(0, 1 - p * 2.5));
-      setHeroLogo(p < 1);
+      if (native) return;
+      // same soft landing as the CSS curve
+      const q = (1 - Math.min(1, Math.max(0, window.scrollY / v.dist))) ** 1.5;
+      slot.style.transform = `translate(${v.dx * q}px, ${v.dy * q}px) scale(${1 + (v.k - 1) * q})`;
+      if (note) note.style.opacity = String(Math.max(0, 1 - (1 - q) * 2.5));
+    };
+    const measure = () => {
+      const r = hero.getBoundingClientRect();
+      const top0 = r.top + window.scrollY;
+      const pad = parseFloat(getComputedStyle(slot).paddingTop);
+      v.k = r.width / slot.clientWidth;
+      v.dx = r.left - slot.offsetLeft;
+      v.dy = top0 - slot.offsetTop - pad * v.k;
+      // the morph lasts as long as it takes the page to bring the logo up to the header
+      v.dist = Math.max(1, top0 - slot.offsetTop - pad);
+      slot.style.setProperty("--dx", `${v.dx}px`);
+      slot.style.setProperty("--dy", `${v.dy}px`);
+      slot.style.setProperty("--k", String(v.k));
+      document.documentElement.style.setProperty("--morph", `${v.dist}px`);
+      update();
     };
     const onScroll = () => {
       if (!raf) raf = requestAnimationFrame(update);
     };
-    const onResize = () => {
-      measure();
-      update();
-    };
-    onResize();
+    measure();
     // web fonts change the hero's height, and so where the logo starts
     let live = true;
-    document.fonts?.ready.then(() => live && onResize());
+    document.fonts?.ready.then(() => live && measure());
     window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", onResize);
+    window.addEventListener("resize", measure);
     return () => {
       live = false;
       cancelAnimationFrame(raf);
       window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("resize", onResize);
-      big.style.transform = big.style.visibility = "";
+      window.removeEventListener("resize", measure);
+      slot.style.transform = "";
       if (note) note.style.opacity = "";
-      setHeroLogo(big.getBoundingClientRect().bottom > 0);
     };
   }, [mobile]);
 
